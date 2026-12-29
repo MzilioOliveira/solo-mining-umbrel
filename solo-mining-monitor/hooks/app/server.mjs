@@ -9,7 +9,6 @@ const CONFIG_PATH = process.env.CONFIG_PATH ?? './config.json';
 const MAX_BODY = 64 * 1024;
 
 const FILES = {
-  '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
@@ -20,11 +19,23 @@ const FILES = {
 };
 
 const HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Cache-Control': 'no-cache',
 };
+
+const readPublic = (name) => readFile(new URL(`public/${name}`, import.meta.url));
+
+/**
+ * The page with the touch icon embedded. iOS fetches a linked icon outside of
+ * Safari, where the certificate the user accepted for the Umbrel does not
+ * count, so over HTTPS the home screen would show a letter instead.
+ */
+async function loadPage() {
+  const [html, icon] = await Promise.all([readPublic('index.html'), readPublic('apple-touch-icon.png')]);
+  return html.toString('utf8').replace('href="apple-touch-icon.png"', `href="data:image/png;base64,${icon.toString('base64')}"`);
+}
 
 async function loadConfig() {
   let text;
@@ -72,9 +83,10 @@ async function handle(req, res) {
   const { pathname } = new URL(req.url, 'http://localhost');
   if (req.method === 'GET') {
     if (pathname === '/api/state') return send(res, 200, state());
+    if (pathname === '/') return send(res, 200, await loadPage(), 'text/html; charset=utf-8');
     if (!Object.hasOwn(FILES, pathname)) return send(res, 404, { error: 'not found' });
     const [name, type] = FILES[pathname];
-    return send(res, 200, await readFile(new URL(`public/${name}`, import.meta.url)), type);
+    return send(res, 200, await readPublic(name), type);
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' });
 
