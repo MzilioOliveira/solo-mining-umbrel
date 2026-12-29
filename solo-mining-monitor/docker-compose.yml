@@ -1,0 +1,25 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: solo-mining-monitor_server_1
+      APP_PORT: 3000
+
+  server:
+    image: node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    command: ["node", "/app/server.mjs"]
+    environment:
+      PORT: "3000"
+      CONFIG_PATH: /data/config.json
+    volumes:
+      # The code lives in hooks/ because umbrelOS app updates only copy
+      # docker-compose.yml, templates, exports.sh and hooks/.
+      - ${APP_DATA_DIR}/hooks/app:/app:ro
+      - ${APP_DATA_DIR}/data/config:/data
+    extra_hosts:
+      # Reaches the mempool app published on the Umbrel itself (block lookup).
+      - "host.docker.internal:host-gateway"
