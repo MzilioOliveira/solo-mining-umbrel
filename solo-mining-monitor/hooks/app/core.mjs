@@ -175,16 +175,16 @@ export function coinbaseBlock(txs) {
 }
 
 export const DEFAULT_CONFIG = {
-  miners: [], refresh_seconds: 5, timeout_seconds: 3, tariff_brl_kwh: 1.04, mempool_url: '',
+  miners: [], refresh_seconds: 5, timeout_seconds: 3, tariff_kwh: 0.15, currency: '$', mempool_url: '',
 };
 
 function httpURL(raw, what) {
   let text = String(raw ?? '').trim();
   if (!text.includes('://')) text = `http://${text}`;
   let url;
-  try { url = new URL(text); } catch { throw new Error(`${what}: endereço inválido`); }
+  try { url = new URL(text); } catch { throw new Error(`${what}: invalid address`); }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-    throw new Error(`${what}: endereço inválido`);
+    throw new Error(`${what}: invalid address`);
   }
   return url.origin;
 }
@@ -192,26 +192,29 @@ function httpURL(raw, what) {
 function inRange(value, fallback, min, max, what) {
   const n = value === undefined ? fallback : value;
   if (typeof n !== 'number' || !Number.isFinite(n) || n < min || n > max) {
-    throw new Error(`${what} deve ficar entre ${min} e ${max}`);
+    throw new Error(`${what} must be between ${min} and ${max}`);
   }
   return n;
 }
 
 /** Fills defaults, normalizes URLs and throws a readable error if invalid. */
 export function validateConfig(raw) {
-  if (typeof raw !== 'object' || raw === null || !Array.isArray(raw.miners)) throw new Error('configuração inválida');
-  if (raw.miners.length > 50) throw new Error('no máximo 50 mineradores');
+  if (typeof raw !== 'object' || raw === null || !Array.isArray(raw.miners)) throw new Error('invalid configuration');
+  if (raw.miners.length > 50) throw new Error('at most 50 miners');
   const miners = raw.miners.map((m, i) => {
-    if (!String(m?.url ?? '').trim()) throw new Error(`minerador ${i + 1} sem IP`);
-    const url = httpURL(m.url, `minerador ${i + 1}`);
+    if (!String(m?.url ?? '').trim()) throw new Error(`miner ${i + 1} has no IP`);
+    const url = httpURL(m.url, `miner ${i + 1}`);
     return { name: String(m.name ?? '').trim().slice(0, 60) || new URL(url).host, url };
   });
-  if (new Set(miners.map((m) => m.url)).size !== miners.length) throw new Error('há mineradores com o mesmo IP');
+  if (new Set(miners.map((m) => m.url)).size !== miners.length) throw new Error('two miners have the same IP');
+  // Version 1.0 stored the price as tariff_brl_kwh, always in Brazilian reais.
+  const legacyCurrency = raw.tariff_brl_kwh === undefined ? DEFAULT_CONFIG.currency : 'R$';
   return {
     miners,
-    refresh_seconds: inRange(raw.refresh_seconds, 5, 2, 120, 'intervalo'),
+    refresh_seconds: inRange(raw.refresh_seconds, 5, 2, 120, 'refresh interval'),
     timeout_seconds: inRange(raw.timeout_seconds, 3, 1, 30, 'timeout'),
-    tariff_brl_kwh: inRange(raw.tariff_brl_kwh, 1.04, 0, 100, 'tarifa'),
+    tariff_kwh: inRange(raw.tariff_kwh ?? raw.tariff_brl_kwh, DEFAULT_CONFIG.tariff_kwh, 0, 100_000, 'electricity price'),
+    currency: String(raw.currency ?? legacyCurrency).trim().slice(0, 5),
     mempool_url: String(raw.mempool_url ?? '').trim() ? httpURL(raw.mempool_url, 'mempool') : '',
   };
 }

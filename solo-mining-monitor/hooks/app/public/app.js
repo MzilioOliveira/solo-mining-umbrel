@@ -3,11 +3,11 @@ const MEMPOOL_PORT = 3006;
 const NA = 'N/A';
 
 const HEALTH = {
-  connecting: ['Conectando', 'gray'],
+  connecting: ['Connecting', 'gray'],
   ok: ['Online', 'green'],
-  warning: ['Atenção', 'orange'],
-  hot: ['Quente', 'red'],
-  stale: ['Sem dados recentes', 'yellow'],
+  warning: ['Warning', 'orange'],
+  hot: ['Hot', 'red'],
+  stale: ['Stale data', 'yellow'],
   offline: ['Offline', 'red'],
 };
 
@@ -39,9 +39,9 @@ const ICONS = {
 const icon = (name) => `<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 const PICKAXE = '<svg class="pick" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M3 17.500 12 7.500" stroke-width="2.300"/><path d="M6.500 3.200c5-.8 10.500 4 10.200 9.800C15 8.500 11 4.800 6.500 3.200z" fill="currentColor" stroke-width="1" stroke-linejoin="round"/></svg>';
 
-// Formatting (pt-BR)
+// Formatting
 const num = (v, digits = 1) => (v === null || v === undefined ? NA
-  : v.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits }));
+  : v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }));
 const percent = (v) => `${num(v * 100, 2)}%`;
 
 function diff(v) {
@@ -61,20 +61,20 @@ function uptime(s) {
   return d > 0 ? `${d}d ${h}h` : `${h}h ${String(m).padStart(2, '0')}m`;
 }
 
-const odds = (p) => (p >= 0.001 ? percent(p) : `1 em ${diff(1 / p)}`);
+const odds = (p) => (p >= 0.001 ? percent(p) : `1 in ${diff(1 / p)}`);
 
 function years(y) {
-  if (y >= 1e6) return `${num(y / 1e6)} mi de anos`;
-  if (y >= 1000) return `${num(y / 1000)} mil anos`;
-  return y >= 1 ? `${num(y)} anos` : `${num(y * 365, 0)} dias`;
+  if (y >= 1e6) return `${num(y / 1e6)}M years`;
+  if (y >= 1000) return `${num(y / 1000)}k years`;
+  return y >= 1 ? `${num(y)} years` : `${num(y * 365, 0)} days`;
 }
 
 function ago(t, now) {
-  if (t === null) return 'nunca';
+  if (t === null) return 'never';
   const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 60) return `há ${s} s`;
-  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
-  return `às ${new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  return `at ${new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 /** Monotone cubic path (Fritsch-Carlson), so curves never overshoot the data. */
@@ -103,7 +103,7 @@ function chart({ title, unit, samples, column, color, digits, now }) {
   const rows = samples.filter((s) => s[column] !== null);
   const values = rows.map((s) => s[column]);
   let range = '';
-  let body = '<div class="empty">coletando…</div>';
+  let body = '<div class="empty">collecting…</div>';
   if (rows.length > 1) {
     const lo = Math.min(...values);
     const hi = Math.max(...values);
@@ -128,88 +128,87 @@ function blockURL(block) {
   // Without a custom mempool, use the Umbrel's own, on whatever address this
   // page was opened with (local network or Tailscale).
   const base = state.config.mempool_url || `http://${location.hostname}:${MEMPOOL_PORT}`;
-  return `${base}/pt/block/${encodeURIComponent(block)}`;
+  return `${base}/block/${encodeURIComponent(block)}`;
 }
 
 function blockBanner(s) {
   const names = s.finders.map((f) => (f.count > 1 ? `${f.name} (${f.count})` : f.name)).join(', ');
   const links = s.finders.filter((f) => f.block !== null).map((f) => `<a href="${esc(blockURL(f.block))}" target="_blank" rel="noopener">${
-    s.finders.length > 1 ? `Ver bloco de ${esc(f.name)}` : 'Ver bloco no mempool'} ${icon('out')}</a>`).join('');
+    s.finders.length > 1 ? `View block by ${esc(f.name)}` : 'View block on mempool'} ${icon('out')}</a>`).join('');
   return `<div class="block"><span class="medal">${icon('trophy')}</span><div class="grow">
-    <strong class="rounded">${s.blocksFound === 1 ? 'Bloco encontrado!' : `${s.blocksFound} blocos encontrados!`}</strong>
-    <div class="muted">Encontrado por ${esc(names)}</div>${links}</div></div>`;
+    <strong class="rounded">${s.blocksFound === 1 ? 'Block found!' : `${s.blocksFound} blocks found!`}</strong>
+    <div class="muted">Found by ${esc(names)}</div>${links}</div></div>`;
 }
 
-function summaryCard({ summary: s, fleetHistory }, now) {
+function summaryCard({ summary: s, fleetHistory, config }, now) {
   const tint = s.online === 0 ? 'red' : s.online < s.total ? 'orange' : 'green';
   let blocks = '';
   if (!(s.blocksFound > 0)) {
-    blocks = `<div class="muted">${icon('cube')} ${s.blocksFound === null ? `Blocos: ${NA}` : 'Nenhum bloco encontrado ainda'}</div>`;
+    blocks = `<div class="muted">${icon('cube')} ${s.blocksFound === null ? `Blocks: ${NA}` : 'No block found yet'}</div>`;
   }
   return `<section class="card t-${tint}">
     ${s.blocksFound > 0 ? blockBanner(s) : ''}
-    <div class="row"><div class="grow"><div class="muted">Hashrate total</div>
+    <div class="row"><div class="grow"><div class="muted">Total hashrate</div>
       <div class="total rounded">${num(s.hashrateTHs, 2)} <small>TH/s</small></div></div>
       <div><div class="row num"><span class="dot ${s.online > 0 ? 'pulse' : ''}"></span><strong>${s.online}/${s.total} online</strong></div>
-      ${s.counted > 0 && s.counted < s.total ? `<div class="small muted">totais de ${s.counted}</div>` : ''}</div></div>
-    ${chart({ title: 'Hashrate da frota', unit: 'TH/s', samples: fleetHistory, column: 1, color: 'orange', digits: 2, now })}
+      ${s.counted > 0 && s.counted < s.total ? `<div class="small muted">totals from ${s.counted}</div>` : ''}</div></div>
+    ${chart({ title: 'Fleet hashrate', unit: 'TH/s', samples: fleetHistory, column: 1, color: 'orange', digits: 2, now })}
     <div class="tiles">
-      ${tile('bolt', 'Potência', num(s.powerW), 'W')}
-      ${tile('leaf', 'Eficiência', num(s.efficiency), 'J/TH')}
-      ${tile('coin', 'Custo/mês', s.monthlyCost === null ? NA : `R$ ${num(s.monthlyCost, 2)}`)}
+      ${tile('bolt', 'Power', num(s.powerW), 'W')}
+      ${tile('leaf', 'Efficiency', num(s.efficiency), 'J/TH')}
+      ${tile('coin', 'Cost/month', s.monthlyCost === null ? NA : esc(`${config.currency} ${num(s.monthlyCost, 2)}`.trim()))}
       ${tile('trophy', 'Best diff', diff(s.bestDiff))}
-      ${tile('dice', 'Chance/dia', s.odds ? odds(s.odds.perDay) : NA)}
-      ${tile('hourglass', 'Tempo médio', s.odds ? years(s.odds.expectedYears) : NA)}
+      ${tile('dice', 'Odds/day', s.odds ? odds(s.odds.perDay) : NA)}
+      ${tile('hourglass', 'Avg. time', s.odds ? years(s.odds.expectedYears) : NA)}
     </div>
-    <div>${blocks}${s.odds ? `<div class="small faint">Chance de bloco solo: mês ${odds(s.odds.perMonth)} · ano ${odds(s.odds.perYear)}</div>` : ''}</div>
+    <div>${blocks}${s.odds ? `<div class="small faint">Solo block odds: month ${odds(s.odds.perMonth)} · year ${odds(s.odds.perYear)}</div>` : ''}</div>
   </section>`;
 }
 
 function domainAlert(m) {
   const multi = m.asicCount > 1;
   const names = m.deadDomains.map((d) => (multi ? `ASIC ${d.asic + 1} dom. ${d.domain + 1}` : d.domain + 1)).join(', ');
-  const many = m.deadDomains.length > 1;
-  const title = multi ? `${names} ${many ? 'parados' : 'parado'}` : `${many ? 'Domínios' : 'Domínio'} ${names} ${many ? 'parados' : 'parado'}`;
+  const title = `${multi ? '' : m.deadDomains.length > 1 ? 'Domains ' : 'Domain '}${names} stopped`;
   return `<div class="alert">${icon('warn')}<div><strong>${title}</strong>
-    <div class="small muted">0 GH/s há mais de 1 min. Tente desligar da tomada.</div></div></div>`;
+    <div class="small muted">0 GH/s for over 1 min. Try unplugging the miner.</div></div></div>`;
 }
 
 const tempClass = (v, warn, hot) => (v >= hot ? 'c-red' : v >= warn ? 'c-orange' : '');
 
 function minerBody(m, now) {
   const i = m.info;
-  const expected = i.hashRate !== null && i.expectedHashrate > 0 ? `${num((i.hashRate / i.expectedHashrate) * 100, 0)}% do esperado` : '';
+  const expected = i.hashRate !== null && i.expectedHashrate > 0 ? `${num((i.hashRate / i.expectedHashrate) * 100, 0)}% of expected` : '';
   const footer = [i.asicModel, i.version, i.frequency !== null && `${num(i.frequency, 0)} MHz`, i.wifiRSSI !== null && `Wi-Fi ${num(i.wifiRSSI, 0)} dBm`]
     .filter(Boolean).map(esc).join(' · ');
   return `${m.deadDomains.length ? domainAlert(m) : ''}
     <div class="tiles ${['offline', 'stale'].includes(m.health) ? 'dimmed' : ''}">
       ${tile('gauge', 'Hashrate', num(i.hashrateTHs, 2), 'TH/s', `<div class="small muted">${expected}</div>`)}
-      ${tile('thermo', 'Temp. ASIC', num(i.temp), '°C', `<div class="vrm rounded ${tempClass(i.vrTemp, 80, 90) || 'muted'}">VRM ${num(i.vrTemp, 0)} °C</div>`, tempClass(i.temp, 65, 70))}
-      ${tile('bolt', 'Potência', num(i.power), 'W', `<div class="small muted">${num(i.efficiency)} J/TH</div>`)}
+      ${tile('thermo', 'ASIC temp.', num(i.temp), '°C', `<div class="vrm rounded ${tempClass(i.vrTemp, 80, 90) || 'muted'}">VRM ${num(i.vrTemp, 0)} °C</div>`, tempClass(i.temp, 65, 70))}
+      ${tile('bolt', 'Power', num(i.power), 'W', `<div class="small muted">${num(i.efficiency)} J/TH</div>`)}
     </div>
     <div class="charts">
       ${chart({ title: 'Hashrate', unit: 'TH/s', samples: m.history, column: 1, color: 'blue', digits: 2, now })}
-      ${chart({ title: 'Temperatura', unit: '°C', samples: m.history, column: 2, color: 'orange', digits: 0, now })}
+      ${chart({ title: 'Temperature', unit: '°C', samples: m.history, column: 2, color: 'orange', digits: 0, now })}
     </div>
     <div class="details num">
       <div class="${i.rejectRate >= 0.02 ? 'c-orange' : ''}">${icon('check')}<span>${num(i.sharesAccepted, 0)} shares · ${num(i.sharesRejected, 0)} rej.${i.rejectRate === null ? '' : ` (${percent(i.rejectRate)})`}</span></div>
       <div>${icon('clock')}<span>Uptime ${uptime(i.uptimeSeconds)}</span></div>
-      <div>${icon('trophy')}<span>${diff(i.bestDiff)} · sessão ${diff(i.bestSessionDiff)}</span></div>
+      <div>${icon('trophy')}<span>${diff(i.bestDiff)} · session ${diff(i.bestSessionDiff)}</span></div>
       <div>${icon('fan')}<span>${num(i.fanSpeed, 0)}%${i.fanRPM === null ? '' : ` · ${num(i.fanRPM, 0)} rpm`}</span></div>
     </div>
-    <div class="row small"><span class="grow ${m.error ? 'c-red' : 'faint'}">${m.error ? `Erro: ${esc(m.error)} · últimos dados ${ago(m.lastOK, now)}` : footer}</span>
+    <div class="row small"><span class="grow ${m.error ? 'c-red' : 'faint'}">${m.error ? `Error: ${esc(m.error)} · last data ${ago(m.lastOK, now)}` : footer}</span>
       <a href="${esc(m.url)}" target="_blank" rel="noopener">${icon('out')} AxeOS</a></div>`;
 }
 
 function minerCard(m, now) {
   const [label, tint] = HEALTH[m.health];
-  let body = `<div class="muted">Conectando…</div>`;
+  let body = `<div class="muted">Connecting…</div>`;
   if (m.info) body = minerBody(m, now);
-  else if (m.error) body = `<div class="muted">${icon('warn')} Sem resposta: ${esc(m.error)}</div>`;
+  else if (m.error) body = `<div class="muted">${icon('warn')} No response: ${esc(m.error)}</div>`;
   return `<section class="card t-${tint}">
     <div class="row"><span class="dot ${m.health === 'ok' ? 'pulse' : ''}"></span>
       <div class="grow"><div class="name">${esc(m.name)}</div><div class="small muted num">${esc(new URL(m.url).host)}</div></div>
-      ${m.info?.overheat ? '<strong class="small c-red">Superaquecimento</strong>' : ''}
+      ${m.info?.overheat ? '<strong class="small c-red">Overheating</strong>' : ''}
       <span class="badge">${label}</span></div>${body}</section>`;
 }
 
@@ -246,20 +245,20 @@ const settings = $('#settings');
 
 function render() {
   const now = Date.now() + clockSkew;
-  let status = 'Conectando…';
-  if (lost) status = '<span class="c-red">Sem conexão com o Umbrel</span>';
-  else if (state?.lastPoll) status = `Atualizado ${ago(state.lastPoll, now)}`;
-  const notice = state?.configError ? `<section class="card t-orange c-orange">Erro na configuração: ${esc(state.configError)}</section>` : '';
+  let status = 'Connecting…';
+  if (lost) status = '<span class="c-red">Cannot reach the Umbrel</span>';
+  else if (state?.lastPoll) status = `Updated ${ago(state.lastPoll, now)}`;
+  const notice = state?.configError ? `<section class="card t-orange c-orange">Configuration error: ${esc(state.configError)}</section>` : '';
   let content = '';
   if (state?.miners.length) {
     content = `${summaryCard(state, now)}<div id="miners">${state.miners.map((m) => minerCard(m, now)).join('')}</div>`;
   } else if (state) {
-    content = '<section class="card"><h2>Nenhum minerador ainda</h2><div class="muted">Adicione o IP de cada Bitaxe para começar.</div><button class="link" data-action="settings">Adicionar minerador</button></section>';
+    content = '<section class="card"><h2>No miners yet</h2><div class="muted">Add the IP of each Bitaxe to get started.</div><button class="link" data-action="settings">Add miner</button></section>';
   }
   patch(dashboard, `<header class="row">${PICKAXE}<div class="grow"><h1>Solo Mining Monitor</h1><div class="small muted num">${status}</div></div>
-    <button data-action="refresh" class="muted ${busy ? 'busy' : ''}" title="Atualizar agora" aria-label="Atualizar agora">${icon('refresh')}</button></header>
+    <button data-action="refresh" class="muted ${busy ? 'busy' : ''}" title="Refresh now" aria-label="Refresh now">${icon('refresh')}</button></header>
     ${notice}${content}
-    <footer><button data-action="settings" class="muted">${icon('gear')} Configurações</button></footer>`);
+    <footer><button data-action="settings" class="muted">${icon('gear')} Settings</button></footer>`);
 }
 
 async function api(path, body) {
@@ -269,7 +268,7 @@ async function api(path, body) {
   // An expired Umbrel session answers with its login page instead of JSON.
   if (res.redirected || res.status === 401 || (res.ok && !res.headers.get('content-type')?.includes('json'))) {
     location.reload();
-    throw new Error('sessão do Umbrel expirada');
+    throw new Error('Umbrel session expired');
   }
   const data = await res.json();
   if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
@@ -299,25 +298,26 @@ async function refreshNow() {
 
 // Settings
 const minerRow = (name, address) => `<div class="row" data-row>
-  <input name="name" value="${esc(name)}" placeholder="Nome" aria-label="Nome" maxlength="60">
-  <input name="url" value="${esc(address)}" placeholder="IP" aria-label="IP ou URL" autocapitalize="off" autocorrect="off" spellcheck="false">
-  <button type="button" class="c-red" data-action="remove" title="Remover" aria-label="Remover">${icon('minus')}</button></div>`;
+  <input name="name" value="${esc(name)}" placeholder="Name" aria-label="Name" maxlength="60">
+  <input name="url" value="${esc(address)}" placeholder="IP" aria-label="IP or URL" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <button type="button" class="c-red" data-action="remove" title="Remove" aria-label="Remove">${icon('minus')}</button></div>`;
 
 function openSettings() {
   if (!state) return;
   const c = state.config;
   const rows = c.miners.length ? c.miners.map((m) => minerRow(m.name, m.url.replace(/^http:\/\//, ''))) : [minerRow('Bitaxe 1', '')];
   settings.innerHTML = `<form class="card" novalidate>
-    <div class="row"><button type="button" data-action="close" aria-label="Voltar">${icon('back')}</button><h1>Configurações</h1></div>
-    <h2>Mineradores</h2><div id="rows">${rows.join('')}</div>
-    <button type="button" class="link" data-action="add">${icon('plus')} Adicionar minerador</button>
-    <h2>Coleta e custo</h2>
-    <label class="field">Intervalo de atualização (s)<input name="refresh" inputmode="numeric" value="${c.refresh_seconds}"></label>
-    <label class="field">Timeout por minerador (s)<input name="timeout" inputmode="numeric" value="${c.timeout_seconds}"></label>
-    <label class="field">Tarifa (R$/kWh)<input name="tariff" inputmode="decimal" value="${num(c.tariff_brl_kwh, 2)}"></label>
-    <label class="field wide">Endereço do mempool (opcional)<input name="mempool" value="${esc(c.mempool_url)}" placeholder="O do próprio Umbrel, porta ${MEMPOOL_PORT}" autocapitalize="off" spellcheck="false"></label>
+    <div class="row"><button type="button" data-action="close" aria-label="Back">${icon('back')}</button><h1>Settings</h1></div>
+    <h2>Miners</h2><div id="rows">${rows.join('')}</div>
+    <button type="button" class="link" data-action="add">${icon('plus')} Add miner</button>
+    <h2>Polling and cost</h2>
+    <label class="field">Refresh interval (s)<input name="refresh" inputmode="numeric" value="${c.refresh_seconds}"></label>
+    <label class="field">Timeout per miner (s)<input name="timeout" inputmode="numeric" value="${c.timeout_seconds}"></label>
+    <label class="field">Electricity price per kWh<input name="tariff" inputmode="decimal" value="${c.tariff_kwh}"></label>
+    <label class="field">Currency symbol<input name="currency" value="${esc(c.currency)}" maxlength="5"></label>
+    <label class="field wide">Mempool address (optional)<input name="mempool" value="${esc(c.mempool_url)}" placeholder="This Umbrel, port ${MEMPOOL_PORT}" autocapitalize="off" spellcheck="false"></label>
     <div class="c-red" id="error" role="alert"></div>
-    <div class="row"><span class="grow"></span><button type="button" data-action="close">Cancelar</button><button class="primary">Salvar</button></div></form>`;
+    <div class="row"><span class="grow"></span><button type="button" data-action="close">Cancel</button><button class="primary">Save</button></div></form>`;
   dashboard.hidden = true;
   settings.hidden = false;
 }
@@ -339,13 +339,14 @@ async function saveSettings(form) {
       miners,
       refresh_seconds: number('refresh'),
       timeout_seconds: number('timeout'),
-      tariff_brl_kwh: number('tariff'),
+      tariff_kwh: number('tariff'),
+      currency: form.elements.currency.value,
       mempool_url: form.elements.mempool.value,
     }));
     closeSettings();
     update();
   } catch (e) {
-    $('#error', form).textContent = `Não salvou: ${e.message}`;
+    $('#error', form).textContent = `Not saved: ${e.message}`;
   }
   button.disabled = false;
 }

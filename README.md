@@ -1,35 +1,43 @@
-# Solo Mining Monitor para Umbrel
+# Solo Mining Monitor for Umbrel
 
-Loja de apps da comunidade do umbrelOS com um único app: um painel web para mineradores Bitaxe / AxeOS na rede local. É a versão web do app de barra de menu do macOS, com o mesmo resumo da frota e um card por minerador.
+An umbrelOS community app store with a single app: a web dashboard for Bitaxe / AxeOS miners on your local network. It shows a fleet summary (hashrate, power, efficiency, running cost, best difficulty, solo block odds) and one card per miner, with charts and health alerts.
 
-O servidor consulta os mineradores o tempo todo e guarda os últimos 10 minutos em memória, então os gráficos já abrem preenchidos. Só o app fala com os mineradores; o navegador fala apenas com o Umbrel.
+The server polls the miners all the time and keeps the last 10 minutes in memory, so the charts are already filled in when you open the page. Only the app talks to the miners; your browser talks only to the Umbrel.
 
-## Instalar
+## Install
 
-1. No Umbrel: App Store, menu `⋯`, Community App Stores, e cole o endereço deste repositório.
-2. Instale o Solo Mining Monitor e abra (porta 4847, atrás do login do Umbrel).
-3. Em Configurações, informe o nome e o IP de cada minerador.
+1. On your Umbrel, open the App Store, then the `⋯` menu, Community App Stores, and paste `https://github.com/MzilioOliveira/solo-mining-umbrel`.
+2. Install Solo Mining Monitor and open it (port 4847, behind the Umbrel login).
+3. In Settings, add the name and IP of each miner.
 
-Fora de casa, abra pelo Tailscale: `http://<nome-do-umbrel-no-tailscale>:4847`. Não é preciso abrir portas no roteador. O link "AxeOS" de cada card aponta para o IP local do minerador, então só abre fora de casa se o Tailscale também anunciar a rede local (subnet router).
+Away from home, open it through Tailscale: `http://<your-umbrel-on-tailscale>:4847`. No router ports need to be opened. The "AxeOS" link on each card points to the miner's local IP, so away from home it only works if Tailscale also routes your local network (subnet router).
 
-## Estrutura
+To keep it on your phone, open the page and use "Add to Home Screen".
 
-- `solo-mining-monitor/docker-compose.yml`, `umbrel-app.yml`: pacote do Umbrel. Usa a imagem oficial do Node, sem build e sem dependências npm.
-- `solo-mining-monitor/hooks/app/`: código do app. Fica em `hooks/` porque as atualizações do umbrelOS só copiam `docker-compose.yml`, templates, `exports.sh` e `hooks/`.
-- A configuração fica em `data/config/config.json`, dentro dos dados do app.
+## Structure
 
-Para publicar uma mudança, aumente `version` em `umbrel-app.yml`.
+- `solo-mining-monitor/docker-compose.yml`, `umbrel-app.yml`: the Umbrel package. It uses the official Node image, with no build step and no npm dependencies.
+- `solo-mining-monitor/hooks/app/`: the app code. It lives in `hooks/` because umbrelOS updates only copy `docker-compose.yml`, templates, `exports.sh` and `hooks/`.
+- Settings are stored in `data/config/config.json`, inside the app data folder.
 
-## Regras de saúde
+To ship a change, bump `version` in `umbrel-app.yml`.
 
-- Offline: a última consulta falhou (o card continua com os últimos dados, esmaecidos).
-- Sem dados recentes: dados mais velhos que 2 × intervalo + timeout.
-- Quente: `overheat_mode` ativo, ASIC ≥ 70 °C ou VRM ≥ 90 °C.
-- Atenção: ASIC ≥ 65 °C, VRM ≥ 80 °C, shares rejeitadas ≥ 2% ou um domínio do ASIC parado há mais de 1 minuto.
+## Security
 
-## Desenvolvimento
+- Everything except the icons and the web manifest is behind the Umbrel login.
+- The container runs as a regular user, with a read-only filesystem, no capabilities and a memory limit.
+- Other apps on the same Umbrel share its internal Docker network and can reach this one without a login, so only install apps you trust.
 
-Precisa só do Node 22.
+## Health rules
+
+- Offline: the last request failed (the card keeps the last data, dimmed).
+- Stale data: data older than 2 × refresh interval + timeout.
+- Hot: `overheat_mode` is on, ASIC ≥ 70 °C or VRM ≥ 90 °C.
+- Warning: ASIC ≥ 65 °C, VRM ≥ 80 °C, rejected shares ≥ 2%, or an ASIC domain stopped for over 1 minute.
+
+## Development
+
+Needs only Node 22.
 
 ```sh
 node --test 'test/*.test.mjs'

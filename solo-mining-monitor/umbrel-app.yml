@@ -4,21 +4,27 @@ storage:
   dataRoot: data
 category: bitcoin
 name: Solo Mining Monitor
-version: "1.0.1"
-tagline: Acompanhe seus Bitaxes em um só painel
+version: "1.1.0"
+tagline: Keep an eye on your Bitaxe miners in one dashboard
 description: >-
-  Painel para mineradores Bitaxe e outros com AxeOS na rede local: hashrate,
-  temperatura, potência, custo, best diff e chance de encontrar um bloco solo.
+  Dashboard for Bitaxe and other AxeOS miners on your local network: hashrate,
+  temperature, power, running cost, best difficulty and the odds of finding a
+  solo block.
 
 
-  Na primeira abertura, toque em Configurações e informe o IP de cada minerador.
+  The first time you open it, go to Settings and add the IP of each miner.
 
 
-  Se o app Mempool estiver instalado neste Umbrel, um bloco encontrado aparece
-  com o link direto para ele.
+  If the Mempool app is installed on this Umbrel, a block found by one of your
+  miners shows up with a direct link to it.
 releaseNotes: >-
-  Reforço de segurança: limite para o tamanho das respostas dos mineradores e
-  menos permissões para o contêiner.
+  - The app is now in English
+
+
+  - Adding it to a phone home screen shows the app icon
+
+
+  - The currency symbol can be changed in Settings
 
 developer: MzilioOliveira
 website: https://github.com/MzilioOliveira/solo-mining-umbrel

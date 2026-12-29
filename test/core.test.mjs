@@ -72,11 +72,19 @@ test('config is normalized and rejects bad input', () => {
   const c = validateConfig({ miners: [{ name: ' ', url: ' 192.168.1.5/ ' }] });
   assert.deepEqual(c.miners, [{ name: '192.168.1.5', url: 'http://192.168.1.5' }]);
   assert.equal(c.refresh_seconds, 5);
+  assert.equal(c.currency, '$');
   const bad = (x) => assert.throws(() => validateConfig(x));
   bad(null);
   bad({ miners: [{ url: 'file:///etc/passwd' }] });
   bad({ miners: [{ url: 'javascript://x' }] });
   bad({ miners: [{ url: '1.1.1.1' }, { url: 'http://1.1.1.1/' }] });
   bad({ miners: [], refresh_seconds: 0 });
-  bad({ miners: [], tariff_brl_kwh: null });
+  bad({ miners: [], tariff_kwh: 'x' });
+});
+
+test('settings from version 1.0 keep their price in reais', () => {
+  const c = validateConfig({ miners: [], tariff_brl_kwh: 1.04 });
+  assert.equal(c.tariff_kwh, 1.04);
+  assert.equal(c.currency, 'R$');
+  assert.deepEqual(validateConfig(c), c);
 });

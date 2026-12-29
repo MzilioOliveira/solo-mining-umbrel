@@ -14,6 +14,9 @@ const FILES = {
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
   '/icon.png': ['icon.png', 'image/png'],
+  '/apple-touch-icon.png': ['apple-touch-icon.png', 'image/png'],
+  '/icon-192.png': ['icon-192.png', 'image/png'],
+  '/icon-512.png': ['icon-512.png', 'image/png'],
 };
 
 const HEADERS = {
@@ -50,7 +53,7 @@ async function readBody(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new Error('corpo grande demais');
+    if (size > MAX_BODY) throw new Error('request too large');
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -59,7 +62,7 @@ async function readBody(req) {
 // A broken config file must not keep the settings screen from opening.
 let configError = null;
 const monitor = new Monitor(await loadConfig().catch((e) => {
-  configError = e instanceof SyntaxError ? 'config.json inválido' : e.message;
+  configError = e instanceof SyntaxError ? 'config.json is not valid JSON' : e.message;
   console.error(`config: ${configError}`);
   return DEFAULT_CONFIG;
 }));
@@ -69,16 +72,16 @@ async function handle(req, res) {
   const { pathname } = new URL(req.url, 'http://localhost');
   if (req.method === 'GET') {
     if (pathname === '/api/state') return send(res, 200, state());
-    if (!Object.hasOwn(FILES, pathname)) return send(res, 404, { error: 'não encontrado' });
+    if (!Object.hasOwn(FILES, pathname)) return send(res, 404, { error: 'not found' });
     const [name, type] = FILES[pathname];
     return send(res, 200, await readFile(new URL(`public/${name}`, import.meta.url)), type);
   }
-  if (req.method !== 'POST') return send(res, 405, { error: 'método não permitido' });
+  if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' });
 
   // A JSON content type cannot be sent cross-site without a CORS preflight,
   // which this server never approves, so other sites cannot change settings.
   if (!req.headers['content-type']?.startsWith('application/json')) {
-    return send(res, 415, { error: 'envie application/json' });
+    return send(res, 415, { error: 'send application/json' });
   }
   if (pathname === '/api/refresh') {
     await monitor.refresh();
@@ -89,20 +92,20 @@ async function handle(req, res) {
     try {
       config = validateConfig(await readBody(req));
     } catch (e) {
-      return send(res, 400, { error: e instanceof SyntaxError ? 'JSON inválido' : e.message });
+      return send(res, 400, { error: e instanceof SyntaxError ? 'invalid JSON' : e.message });
     }
     await saveConfig(config);
     configError = null;
     await monitor.apply(config);
     return send(res, 200, state());
   }
-  return send(res, 404, { error: 'não encontrado' });
+  return send(res, 404, { error: 'not found' });
 }
 
 const server = createServer((req, res) => {
   handle(req, res).catch((e) => {
     console.error(e);
-    if (!res.headersSent) send(res, 500, { error: 'erro interno' });
+    if (!res.headersSent) send(res, 500, { error: 'internal error' });
     else res.destroy();
   });
 });

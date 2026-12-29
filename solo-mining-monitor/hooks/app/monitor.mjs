@@ -14,7 +14,7 @@ async function getJSON(url, timeoutMs) {
   let size = 0;
   for await (const chunk of res.body) {
     size += chunk.length;
-    if (size > MAX_RESPONSE_BYTES) throw new Error('resposta grande demais');
+    if (size > MAX_RESPONSE_BYTES) throw new Error('response too large');
     chunks.push(chunk);
   }
   const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -24,11 +24,11 @@ async function getJSON(url, timeoutMs) {
 
 function shortError(e) {
   if (e.name === 'TimeoutError') return 'timeout';
-  if (e instanceof SyntaxError) return 'JSON inválido';
+  if (e instanceof SyntaxError) return 'invalid JSON';
   switch (e.cause?.code) {
-    case 'ECONNREFUSED': return 'conexão recusada';
-    case 'ENOTFOUND': case 'EAI_AGAIN': return 'host não encontrado';
-    case 'EHOSTUNREACH': case 'ENETUNREACH': case 'ECONNRESET': return 'sem rede';
+    case 'ECONNREFUSED': return 'connection refused';
+    case 'ENOTFOUND': case 'EAI_AGAIN': return 'host not found';
+    case 'EHOSTUNREACH': case 'ENETUNREACH': case 'ECONNRESET': return 'unreachable';
     default: return String(e.cause?.message || e.message).slice(0, 60);
   }
 }
@@ -125,7 +125,7 @@ export class Monitor {
 
   snapshot() {
     const now = Date.now();
-    const { refresh_seconds: refresh, timeout_seconds: timeout, tariff_brl_kwh: tariff } = this.config;
+    const { refresh_seconds: refresh, timeout_seconds: timeout, tariff_kwh: tariff } = this.config;
     const staleAfterMs = (2 * refresh + timeout) * 1000;
     return {
       now,
