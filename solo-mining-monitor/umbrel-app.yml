@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: bitcoin
 name: Solo Mining Monitor
-version: "1.0.0"
+version: "1.0.1"
 tagline: Acompanhe seus Bitaxes em um só painel
 description: >-
   Painel para mineradores Bitaxe e outros com AxeOS na rede local: hashrate,
@@ -16,7 +16,9 @@ description: >-
 
   Se o app Mempool estiver instalado neste Umbrel, um bloco encontrado aparece
   com o link direto para ele.
-releaseNotes: ""
+releaseNotes: >-
+  Reforço de segurança: limite para o tamanho das respostas dos mineradores e
+  menos permissões para o contêiner.
 
 developer: MzilioOliveira
 website: https://github.com/MzilioOliveira/solo-mining-umbrel

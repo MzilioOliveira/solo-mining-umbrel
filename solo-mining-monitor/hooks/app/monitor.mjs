@@ -3,12 +3,21 @@ import {
 } from './core.mjs';
 
 const BLOCK_LOOKUP_INTERVAL_MS = 60_000;
+const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 const LOCAL_MEMPOOL = `http://host.docker.internal:${MEMPOOL_PORT}`;
 
 async function getJSON(url, timeoutMs) {
   const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), redirect: 'error' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const body = await res.json();
+  // Cap the size so a faulty or hostile device cannot exhaust the memory.
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of res.body) {
+    size += chunk.length;
+    if (size > MAX_RESPONSE_BYTES) throw new Error('resposta grande demais');
+    chunks.push(chunk);
+  }
+  const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   if (typeof body !== 'object' || body === null) throw new SyntaxError('not an object');
   return body;
 }
